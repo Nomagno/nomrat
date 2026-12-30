@@ -20,43 +20,43 @@ c_include "fcntl.h"
 c_include "assert.h"
 #include "nomrat.preh"
 
-void (&)(u32 ms) sleepM = ${
-    mut struct timespec ts;
-    ts.tv_sec = ms/1000;
-    ts.tv_nsec = (ms%1000)*1000000;
-    nanosleep(&ts, NULL);
-};
+void (&)(u32 ms) sleepM = $
+    mut struct timespec ts
+    ts.tv_sec = ms/1000
+    ts.tv_nsec = (ms%1000)*1000000
+    nanosleep(&ts, NULL)
 
-void (&)(bool enable) setRawMode = ${
-    mut struct termios old, new;
 
-    tcgetattr(STDIN_FILENO, &old);
-    new = old;
+void (&)(bool enable) setRawMode = $
+    mut struct termios old, new
 
-    if (enable) {
-        new.c_lflag = new.c_lflag band bnot (ICANON bor ECHO);
-    } else {
-        new.c_lflag = new.c_lflag bor (ICANON bor ECHO);
-    }
+    tcgetattr(STDIN_FILENO, &old)
+    new = old
 
-    tcsetattr(STDIN_FILENO, TCSANOW, &new);
-};
+    if enable 
+    then
+        new.c_lflag = new.c_lflag band bnot (ICANON bor ECHO)
+    else
+        new.c_lflag = new.c_lflag bor (ICANON bor ECHO)
 
-void (&)(bool enable) setNonblockingInput = ${
-    if (enable) {
-        fcntl(STDIN_FILENO, F_SETFL, fcntl(STDIN_FILENO, F_GETFL) bor O_NONBLOCK);
-    } else {
-        fcntl(STDIN_FILENO, F_SETFL, fcntl(STDIN_FILENO, F_GETFL) band (bnot O_NONBLOCK));
-    }
-};
+
+    tcsetattr(STDIN_FILENO, TCSANOW, &new)
+
+void (&)(bool enable) setNonblockingInput = $
+    if enable
+    then
+        fcntl(STDIN_FILENO, F_SETFL, fcntl(STDIN_FILENO, F_GETFL) bor O_NONBLOCK)
+    else
+        fcntl(STDIN_FILENO, F_SETFL, fcntl(STDIN_FILENO, F_GETFL) band (bnot O_NONBLOCK))
+
 
 // Terminal size
-mut u32 g_w, g_h;
+mut u32 g_w, g_h
 // Size in pixels of the terminal
-mut u32 g_pw, g_ph;
+mut u32 g_pw, g_ph
 // visually, Y = ratio*X. If ratio is 2.0 (this is the case in most termials),
 // this means that the Y axis is visually twice as large as the X axis.
-mut f32 g_char_ratio;
+mut f32 g_char_ratio
 
 
 // Double Vertical precision terminal space (DVpts, DV for short):
@@ -72,39 +72,37 @@ mut f32 g_char_ratio;
 // All animation and placement functions involving the Y axis take Rts:
 // ratPlace, ratUpdateSimple, ratUpdateSimpleF, and ratUpdatePos.
 
-mut f32 g_epsilon = 0.1;
-#define ABS(_x) ((_x < 0) ? ~_x : _x)
+mut f32 g_epsilon = 0.1
+#define ABS(_x) ((_x < 0) ? (0-_x) ifnot _x)
 #define FEQUAL(_x, _y) (ABS(_x - _y) < g_epsilon)
 
-void (&)(void) startGame = ${
-    setRawMode(1);
-    setNonblockingInput(1);
-    ratClearObjects();
-    ratClearText();
-    ratSetXY(0, 0);
+void (&)(void) startGame = $
+    setRawMode(1)
+    setNonblockingInput(1)
+    ratClearObjects()
+    ratClearText()
+    ratSetXY(0, 0)
 
-    ratGetWH(&g_w, &g_h, &g_pw, &g_ph);
-    g_char_ratio = <f32>(g_ph/g_h)/<f32>(g_pw/g_w);
+    ratGetWH(&g_w, &g_h, &g_pw, &g_ph)
+    g_char_ratio = <f32>(g_ph/g_h)/<f32>(g_pw/g_w)
 
-    printf("Ratio: %0.2f\n", g_char_ratio);
+    printf("Ratio: %0.2f\n", g_char_ratio)
     assert(FEQUAL(g_char_ratio, 2.0)
-           && "Error: Y axis must be twice the size of X axis to provide consistent visuals");
-    ratClearText();
-    ratSetXY(0, 0);
-};
+           && "Error: Y axis must be twice the size of X axis to provide consistent visuals")
+    ratClearText()
+    ratSetXY(0, 0)
 
-void (&)(void) endGame = ${
-    setNonblockingInput(0);
-    setRawMode(0);
-    ratClearObjects();
-    ratClearText();
-};
+void (&)(void) endGame = $
+    setNonblockingInput(0)
+    setRawMode(0)
+    ratClearObjects()
+    ratClearText()
 
 #define INPUT_BUFFER_SIZE 64
-mut u8 [INPUT_BUFFER_SIZE] g_read_buffer;
-u32 (&)(void) readInput = ${
-    return fread(g_read_buffer, 1, INPUT_BUFFER_SIZE, stdin);
-};
+mut u8 [INPUT_BUFFER_SIZE] g_read_buffer
+u32 (&)(void) readInput = $
+    return fread(g_read_buffer, 1, INPUT_BUFFER_SIZE, stdin)
+
 
 
 /****************************************************
@@ -152,18 +150,18 @@ mut COMPONENT_LIST_TYPE g_components;
 #define HAS_COMPONENT(_id, _comp_name) (g_components._comp_name[_id].id == <i32>_id)
 #define GET_COMPONENT_N(_id, _comp_name) (HAS_COMPONENT(_id, _comp_name) ? &(g_components._comp_name[_id]) : NULL))
 #define GET_COMPONENT(_id, _comp_name) (g_components._comp_name[_id])
-#define ITERATE_OVER_COMPONENT_LIST(_x) for (mut u32 _x = 0; _x < ENTITY_LIMIT; _x+=1)
+#define ITERATE_OVER_COMPONENT_LIST(_x) for mut u32 _x = 0; _x < ENTITY_LIMIT; _x+=1 then
 
 #include "map.h"
 
 #define TYPEOF_COMPONENT(_x) typeof((<COMPONENT_LIST_TYPE>{0})._x[0])
 #define CLEAR_COMPONENT(_comp_name, _id) g_components._comp_name[_id] = <TYPEOF_COMPONENT(_comp_name)>{0};\
-                                   g_components._comp_name[_id].id = ~1;\
+                                   g_components._comp_name[_id].id = -1;\
                                    g_components._comp_name[_id].siblings = 0xFFFFFFFFFFFFFFFF;
 #define KILL_ENTITY(_id)\
-    if IS_3D(_id) { ratDelete(_id); }  MAP_UD(CLEAR_COMPONENT, _id, COMPONENT_LIST_FIELDS)
+    if IS_3D(_id) then { ratDelete(_id); }  MAP_UD(CLEAR_COMPONENT, _id, COMPONENT_LIST_FIELDS)
 #define INIT_ECS()\
-    for(mut u32 id = 0; id < ENTITY_LIMIT; id+=1) { MAP_UD(CLEAR_COMPONENT, id, COMPONENT_LIST_FIELDS); }
+    for mut u32 id = 0; id < ENTITY_LIMIT; id+=1 then { MAP_UD(CLEAR_COMPONENT, id, COMPONENT_LIST_FIELDS); }
 #define ADD_COMPONENT(_comp_name, _id) CLEAR_COMPONENT(_comp_name, id);\
                                        g_components._comp_name[_id].id = _id;
 #define ADD_COMPONENTS(_id, ...) MAP_UD(ADD_COMPONENT, _id, __VA_ARGS__);

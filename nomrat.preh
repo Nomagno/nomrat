@@ -15,221 +15,245 @@ c_include "unistd.h"
 
 #define String u8 &
 
-type struct EntityOrigin = {
+type struct EntityOrigin is {
     String name;
     String model;
-};
+}
 
-mut struct EntityOrigin [RAT_OBJ_LIMIT] rat_internal_objects;
+mut struct EntityOrigin [RAT_OBJ_LIMIT] rat_internal_objects
 
 #define NOMRAT_CHECK_ID(_id)\
 if (_id >= RAT_OBJ_LIMIT || rat_internal_objects[_id].model == NULL)\
-    { fprintf(stderr, "NomRat Error: Unknown ID %u\n", _id); exit(1); } \
+    then { fprintf(stderr, "NomRat Error: Unknown ID %u\n", _id); exit(1); } \
 
-mut u32 rat_internal_w=1, rat_internal_h=1; // Width, height in characters
-mut u32 rat_internal_pw=1, rat_internal_ph=1; // Width, height in pixels
+mut u32 rat_internal_w=1, rat_internal_h=1 // Width, height in characters
+mut u32 rat_internal_pw=1, rat_internal_ph=1 // Width, height in pixels
 
 
 // Can be set to 1 in order to not force flush. reset when ratForce() is called.
-mut bool rat_defer_commands = 0;
+mut bool rat_defer_commands = 0
 
-void (&)(void) rat_internal_pre = ${ printf("\x1b_ratty;g;"); };
-void (&)(void) rat_internal_post = ${ printf("\x1b\\"); if (!rat_defer_commands) fflush(stdout); };
+void (&)(void) rat_internal_pre = $
+    printf("\x1b_ratty;g;")
+
+
+void (&)(void) rat_internal_post = $
+    printf("\x1b\\")
+    if (!rat_defer_commands)
+    then
+        fflush(stdout)
 
 // Stores the terminal width in columns into w,
 // and the height in rows into h.
 // Stores the terminal width and height in pixels into pw and ph.
 // It is recommended to call this at program startup
 // for the internal nomrat terminal dimenstions to be filled in.
-void (&)(u32 mut & w, u32 mut & h, u32 mut & pw, u32 mut & ph) ratGetWH = ${
-    struct winsize wi;
-    if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &wi) != 0) {
-        fprintf(stderr, "NomRat Error: Can't get terminal and window size\n");
-        exit(1);
-    }
-    ^w = wi.ws_col;
-    ^h = wi.ws_row;
-    ^pw = wi.ws_xpixel;
-    ^ph = wi.ws_ypixel;
-    rat_internal_w = ^w;
-    rat_internal_h = ^h;
-    rat_internal_pw = ^pw;
-    rat_internal_ph = ^ph;
-};
+void (&)(u32 mut & w, u32 mut & h, u32 mut & pw, u32 mut & ph) ratGetWH = $
+    struct winsize wi
+    if ioctl(STDOUT_FILENO, TIOCGWINSZ, &wi) != 0
+    then
+        fprintf(stderr, "NomRat Error: Can't get terminal and window size\n")
+        exit(1)
+    ^w = wi.ws_col
+    ^h = wi.ws_row
+    ^pw = wi.ws_xpixel
+    ^ph = wi.ws_ypixel
+    rat_internal_w = ^w
+    rat_internal_h = ^h
+    rat_internal_pw = ^pw
+    rat_internal_ph = ^ph
 
 // Deletes ALL objects
-void (&)(void) ratClearObjects = ${
-    for (mut u32 i = 0; i < RAT_OBJ_LIMIT; i+=1) {
-        rat_internal_objects[i] = <struct EntityOrigin>{ NULL, NULL };
-    }
-    rat_internal_pre();
-    printf("d");
-    rat_internal_post();
-};
+void (&)(void) ratClearObjects = $
+    for
+        mut u32 i = 0; i < RAT_OBJ_LIMIT; i+=1
+    then
+        rat_internal_objects[i] = <struct EntityOrigin>{ NULL, NULL }
+    rat_internal_pre()
+    printf("d")
+    rat_internal_post()
+
 
 // Clears screen (text)
-void (&)(void) ratClearText = ${ printf("\x1b[2J"); if (!rat_defer_commands) fflush(stdout); };
+void (&)(void) ratClearText = $
+    printf("\x1b[2J")
+    if !rat_defer_commands
+    then
+        fflush(stdout)
+
 
 // Sets cursor position
-void (&)(u32 x, u32 y) ratSetXY = ${ printf("\x1b[%u;%uH", y, x); if (!rat_defer_commands) fflush(stdout); };
+void (&)(u32 x, u32 y) ratSetXY = $
+    printf("\x1b[%u;%uH", y, x)
+    if (!rat_defer_commands)
+    then
+        fflush(stdout)
+
 
 // Registers object with path (path relative to ratty's assets/objects/ folder, absolute paths not supported)
 // and where format is one of "obj", "glb".
 // Returns the integer handle (ID) of the object for use with the rest of commands
-u32 (&)(String name, String path, String fmt) ratRegister = ${
-    mut bool obj_limit_reached = 1;
-    mut u32 retval = 0;
-    for (mut u32 i = 0; i < RAT_OBJ_LIMIT; i+=1) {
-        if (rat_internal_objects[i].model == NULL) {
-            rat_internal_objects[i].name = name;
-            rat_internal_objects[i].model = path;
-            retval = i;
-            obj_limit_reached = 0;
-            break;
-        }
-    }
-    if (obj_limit_reached) {
-        fprintf(stderr, "NomRat Error: Object limit reached (limit is %u)\n", RAT_OBJ_LIMIT);
-        exit(1);
-    }
-    rat_internal_pre();
-    printf("r;id=%u;fmt=%s;path=%s", retval, fmt, path);
-    rat_internal_post();
-    return retval;
-};
+u32 (&)(String name, String path, String fmt) ratRegister = $
+    mut bool obj_limit_reached = 1
+    mut u32 retval = 0
+    for
+        mut u32 i = 0; i < RAT_OBJ_LIMIT; i+=1
+    then
+        if rat_internal_objects[i].model == NULL
+        then
+            rat_internal_objects[i].name = name
+            rat_internal_objects[i].model = path
+            retval = i
+            obj_limit_reached = 0
+            break
+    if obj_limit_reached
+    then
+        fprintf(stderr, "NomRat Error: Object limit reached (limit is %u)\n", RAT_OBJ_LIMIT)
+        exit(1)
+    rat_internal_pre()
+    printf("r;id=%u;fmt=%s;path=%s", retval, fmt, path)
+    rat_internal_post()
+    return retval
+
 
 
 // Places object at position x,y with size w,h
-void (&)(u32 id, u32 x, u32 y, u32 w, u32 h) ratPlace = ${
-    NOMRAT_CHECK_ID(id);
-    rat_internal_pre();
-    printf("p;id=%u;row=%u;col=%u;w=%u;h=%u", id, y, x, w, h);
-    rat_internal_post();
-};
+void (&)(u32 id, u32 x, u32 y, u32 w, u32 h) ratPlace = $
+    NOMRAT_CHECK_ID(id)
+    rat_internal_pre()
+    printf("p;id=%u;row=%u;col=%u;w=%u;h=%u", id, y, x, w, h)
+    rat_internal_post()
 
-void (&)(i32 id) ratDelete = ${
-    if (id < 0) {
-        fprintf(stderr, "NomRat Error: Can't delete object with negative ID %d\n", id);
-        exit(1);
-    }
 
-    if (id < RAT_OBJ_LIMIT) {
-        rat_internal_objects[id].name = NULL;
-        rat_internal_objects[id].model = NULL;
-    }
-    rat_internal_pre();
-    printf("d;id=%u", id);
-    rat_internal_post();
-};
+void (&)(i32 id) ratDelete = $
+    if (id < 0)
+    then
+        fprintf(stderr, "NomRat Error: Can't delete object with negative ID %d\n", id)
+        exit(1)
+
+    if (id < RAT_OBJ_LIMIT)
+    then
+        rat_internal_objects[id].name = NULL
+        rat_internal_objects[id].model = NULL
+
+    rat_internal_pre()
+    printf("d;id=%u", id)
+    rat_internal_post()
+
 
 // Forces all accumulated commands to be sent
-void (&) (void) ratForce = ${
-    rat_defer_commands = 0;
-    fflush(stdout);
-};
+void (&) (void) ratForce = $
+    rat_defer_commands = 0
+    fflush(stdout)
+
 
 // Updates position OFFSET of object. That is, the offset from its original position
 // XY: in columns/rows
 // Z: custom unit, seemingly 1 Y-axis unit is roughly equal to 5 Z-axis units with the default font at fullscreen 1080p
-void (&)(u32 id, f32 px, f32 py, f32 pz) ratUpdatePos = ${
-    NOMRAT_CHECK_ID(id);
-    rat_internal_pre();
-    printf("u;id=%u;px=%f;py=%f;pz=%f", id, px/rat_internal_w, py/rat_internal_h, pz);
-    rat_internal_post();
-};
+void (&)(u32 id, f32 px, f32 py, f32 pz) ratUpdatePos = $
+    NOMRAT_CHECK_ID(id)
+    rat_internal_pre()
+    printf("u;id=%u;px=%f;py=%f;pz=%f", id, px/rat_internal_w, py/rat_internal_h, pz)
+    rat_internal_post()
+
 
 // Updates position of object, integer xy plane version for terminal-style jagged movement
-void (&)(u32 id, i32 px, i32 py) ratUpdateSimple = ${
-    NOMRAT_CHECK_ID(id);
-    rat_internal_pre();
-    printf("u;id=%u;px=%f;py=%f", id, (<f32>px)/rat_internal_w, (<f32>py)/rat_internal_h);
-    rat_internal_post();
-};
+void (&)(u32 id, i32 px, i32 py) ratUpdateSimple = $
+    NOMRAT_CHECK_ID(id)
+    rat_internal_pre()
+    printf("u;id=%u;px=%f;py=%f", id, (<f32>px)/rat_internal_w, (<f32>py)/rat_internal_h)
+    rat_internal_post()
+
 
 // Updates position of object, f32 xy plane version for smooth movement
-void (&)(u32 id, f32 px, f32 py) ratUpdateSimpleF = ${
-    NOMRAT_CHECK_ID(id);
-    rat_internal_pre();
-    printf("u;id=%u;px=%f;py=%f", id, px/<f32>rat_internal_w, py/<f32>rat_internal_h);
-    rat_internal_post();
-};
+void (&)(u32 id, f32 px, f32 py) ratUpdateSimpleF = $
+    NOMRAT_CHECK_ID(id)
+    rat_internal_pre()
+    printf("u;id=%u;px=%f;py=%f", id, px/<f32>rat_internal_w, py/<f32>rat_internal_h)
+    rat_internal_post()
+
 
 // Updates depth offset of object
-void (&)(u32 id, f32 pz) ratUpdateZ = ${
-    NOMRAT_CHECK_ID(id);
-    rat_internal_pre();
-    printf("u;id=%u;pz=%f", id, pz);
-    rat_internal_post();
-};
+void (&)(u32 id, f32 pz) ratUpdateZ = $
+    NOMRAT_CHECK_ID(id)
+    rat_internal_pre()
+    printf("u;id=%u;pz=%f", id, pz)
+    rat_internal_post()
+
 
 // Updates rotation of object, where the rotation is in degrees
-void (&)(u32 id, f32 rx, f32 ry, f32 rz) ratUpdateRot = ${
-    NOMRAT_CHECK_ID(id);
-    rat_internal_pre();
-    printf("u;id=%u;rx=%f;ry=%f;rz=%f", id, rx, ry, rz);
-    rat_internal_post();
-};
+void (&)(u32 id, f32 rx, f32 ry, f32 rz) ratUpdateRot = $
+    NOMRAT_CHECK_ID(id)
+    rat_internal_pre()
+    printf("u;id=%u;rx=%f;ry=%f;rz=%f", id, rx, ry, rz)
+    rat_internal_post()
+
 
 // Updates scale of object
-void (&)(u32 id, f32 sx, f32 sy, f32 sz) ratUpdateScale = ${
-    NOMRAT_CHECK_ID(id);
-    rat_internal_pre();
-    printf("u;id=%u;sx=%f;sy=%f;sz=%f", id, sx, sy, sz);
-    rat_internal_post();
-};
+void (&)(u32 id, f32 sx, f32 sy, f32 sz) ratUpdateScale = $
+    NOMRAT_CHECK_ID(id)
+    rat_internal_pre()
+    printf("u;id=%u;sx=%f;sy=%f;sz=%f", id, sx, sy, sz)
+    rat_internal_post()
+
 
 // Updates the color (in format 0xRRGGBB) and the brightnes [0.0,1.0] of the object
-void (&)(u32 id, u32 c, f32 brightness) ratUpdateColorBrightness = ${
-    NOMRAT_CHECK_ID(id);
-    rat_internal_pre();
-    printf("u;id=%u;color=%.6x;brightness=%f", id, c band 0x00FFFFFF /*Only lower 24 bits used*/, brightness);
-    rat_internal_post();
-};
+void (&)(u32 id, u32 c, f32 brightness) ratUpdateColorBrightness = $
+    NOMRAT_CHECK_ID(id)
+    rat_internal_pre()
+    printf("u;id=%u;color=%.6x;brightness=%f",
+           id,
+           c band 0x00FFFFFF /*Only lower 24 bits used*/,
+           brightness)
+    rat_internal_post()
+
 
 // Updates the depth offset
-void (&)(u32 id, f32 depth) ratUpdateDepth = ${
-    NOMRAT_CHECK_ID(id);
-    rat_internal_pre();
-    printf("u;id=%u;depth=%f", id, depth);
-    rat_internal_post();
-};
+void (&)(u32 id, f32 depth) ratUpdateDepth = $
+    NOMRAT_CHECK_ID(id)
+    rat_internal_pre()
+    printf("u;id=%u;depth=%f", id, depth)
+    rat_internal_post()
+
 
 // Changes the selected camera slot's offset to the center of the terminal plane
 // In the case of Flat mode, it's ignored
-void (&)(u32 id, f32 px, f32 py, f32 pz) ratCameraPos = ${
-    rat_internal_pre();
-    printf("c;id=%u;px=%f;py=%f;pz=%f", id, px, py, pz);
-    rat_internal_post();
-};
+void (&)(u32 id, f32 px, f32 py, f32 pz) ratCameraPos = $
+    rat_internal_pre()
+    printf("c;id=%u;px=%f;py=%f;pz=%f", id, px, py, pz)
+    rat_internal_post()
+
 
 // Changes the selected camera slot's rotation. ry currently ignored as only pitch and yaw are supported, not roll
 // In the case of Flat mode, it's ignored
-void (&)(u32 id, f32 rx, f32 ry, f32 rz) ratCameraRot = ${
-    rat_internal_pre();
-    printf("c;id=%u;rx=%f;ry=%f;rz=%f", id, rx, ry, rz);
-    rat_internal_post();
-};
+void (&)(u32 id, f32 rx, f32 ry, f32 rz) ratCameraRot = $
+    rat_internal_pre()
+    printf("c;id=%u;rx=%f;ry=%f;rz=%f", id, rx, ry, rz)
+    rat_internal_post()
+
 
 // In the case of Ortho/Mobius mode, changes the zoom.
 // In the case of Persp mode, changes the FOV.
 // In the case of Flat mode, it's ignored
-void (&)(u32 id, f32 scale) ratCameraScale = ${
-    rat_internal_pre();
-    printf("c;id=%u;scale=%f", id, scale);
-    rat_internal_post();
-};
+void (&)(u32 id, f32 scale) ratCameraScale = $
+    rat_internal_pre()
+    printf("c;id=%u;scale=%f", id, scale)
+    rat_internal_post()
+
 
 // Sets the camera type, where type is one of: Flat, Ortho, Persp, Mobius
-void (&)(u32 id, String t) ratCameraType = ${
-    rat_internal_pre();
-    printf("c;id=%u;type=%s", id, t);
-    rat_internal_post();
-};
+void (&)(u32 id, String t) ratCameraType = $
+    rat_internal_pre()
+    printf("c;id=%u;type=%s", id, t)
+    rat_internal_post()
+
 
 // Instantly copies the current camera slot's settings to Ratty's current camera settings.
-void (&)(u32 id) ratCameraSet = ${
-    rat_internal_pre();
-    printf("c;id=%u;set=1", id);
-    rat_internal_post();
-};
+void (&)(u32 id) ratCameraSet = $
+    rat_internal_pre()
+    printf("c;id=%u;set=1", id)
+    rat_internal_post()
+
+/*semicolon needed at end of file, TODO: generate a ';' token with column 0 at End Of File, probably*/
+;
 #endif
