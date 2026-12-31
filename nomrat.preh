@@ -15,10 +15,9 @@ c_include "unistd.h"
 
 #define String u8 &
 
-type struct EntityOrigin is {
-    String name;
-    String model;
-}
+type struct EntityOrigin is
+    String name
+    String model
 
 mut struct EntityOrigin [RAT_OBJ_LIMIT] rat_internal_objects
 
@@ -255,5 +254,5 @@ void (&)(u32 id) ratCameraSet = $
     rat_internal_post()
 
 /*semicolon needed at end of file, TODO: generate a ';' token with column 0 at End Of File, probably*/
-;
+
 #endif
